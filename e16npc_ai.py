@@ -22,7 +22,7 @@ def start():
     enemy.velocity_x = 2  # patrol speed (negative is left)
     enemy.chase_speed = 3  # slower than the player, so the player can escape
     enemy.sight = 150  # how close the player has to be for the enemy to see them
-    enemy.give_up = 200  # how far away the player has to get for the enemy to stop chasing
+    enemy.give_up = 170  # how far away the player has to get for the enemy to stop chasing
 
 
 # displays the new frame
@@ -64,8 +64,9 @@ def move_player():
 
 # moves the enemy "AI" based on what state it's in
 def move_enemy():
-    # how many pixels away the player is
-    distance = enemy.distance_to(player)
+    # how many pixels away the player is. distance_to() measures from center to
+    # center, so take away half the player's width to measure to its edge instead
+    distance = enemy.distance_to(player) - player.width / 2
 
     # patrol: walk back and forth between x = 150 and x = 650
     if enemy.state == "patrol":
