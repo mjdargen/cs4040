@@ -4,11 +4,9 @@ from pgzero.builtins import *
 # tile map scale
 MAP_SCALE = 2
 
-# load world from Tiled tile map
+# load level 1 here only to know how big to make the window
+# (start() loads the real level, and the layers, with load_level())
 level = load_tile_map("pl1.tmx", scale=MAP_SCALE)
-platforms = level["platforms"]
-hazards = level["hazards"]
-collectables = level["collectables"]
 
 # Pygame Constants - compute with level dimensions
 WIDTH = level.cols * level.tile_width
@@ -26,15 +24,36 @@ fox = Actor(fox_idle)
 gravity = 1
 
 
-# runs once at beginning before draw()/update()
+# runs once at beginning before draw()/update(), and again on every restart
 def start():
     fox.scale = 2.5
-    fox.bottomleft = (0, HEIGHT - 40)
+    fox.velocity_x = 5
+    fox.jump_velocity = -16
+    game.lives = 3
+    # loads the appropriate level at start / restart
+    load_level()
+
+
+# loads the map for game.level and puts the fox at its starting spot
+# used to start the game, to go to the next level, and to try a level again
+def load_level():
+    global level, platforms, hazards, collectables
+    # each level has its own map and starting spot
+    if game.level == 1:
+        level = load_tile_map("pl1.tmx", scale=MAP_SCALE)
+        fox.bottomleft = (0, HEIGHT - 40)
+    elif game.level == 2:
+        level = load_tile_map("pl2.tmx", scale=MAP_SCALE)
+        fox.bottomleft = (0, HEIGHT - 40)
+    # make every level have the same layers
+    # leaving layers blank on some levels is totally fine!
+    platforms = level["platforms"]
+    hazards = level["hazards"]
+    collectables = level["collectables"]
+    # the fox starts the level alive and standing still
     fox.alive = True
     fox.on_ground = False
-    fox.velocity_x = 5
     fox.velocity_y = 0
-    fox.jump_velocity = -16
 
 
 # displays the new frame
@@ -46,6 +65,8 @@ def draw():
     # draw the fox if still alive
     if fox.alive:
         fox.draw()
+    screen.draw.text(f"Level: {game.level}", topleft=(10, 10))
+    screen.draw.text(f"Lives: {game.lives}", topright=(WIDTH - 10, 10))
 
     # draw messages over top
     if game.state == "lost":
@@ -112,37 +133,28 @@ def update():
         # stop vertical movement after hitting something
         fox.velocity_y = 0
 
-    # fox collided with hazard, lose
+    # fox collided with hazard: lose a life and try this level again
     if fox.collidelist(hazards) != -1:
-        fox.alive = False
-        game.lose()
+        game.lives -= 1
+        if game.lives > 0:
+            load_level()
+        # out of lives: game over, and restart from level 1 after 3 seconds
+        else:
+            fox.alive = False
+            game.lose(3)
 
     # check if fox collected collectables
     mushroom_index = fox.collidelist(collectables)
     if mushroom_index != -1:
         collectables.pop(mushroom_index)
 
-    # check if fox collected all collectables
+    # collected everything: win after the last level, otherwise go to the next one
     if len(collectables) == 0:
-        level_transition()
-
-
-def level_transition():
-    global level, platforms, hazards, collectables
-    # transition to level 2
-    if game.level == 1:
-        # set level and new start position
-        game.level = 2
-        fox.bottomleft = (0, HEIGHT - 40)
-        # build level 2 tile map
-        level = load_tile_map("pl2.tmx", scale=MAP_SCALE)
-        platforms = level["platforms"]
-        hazards = level["hazards"]
-        collectables = level["collectables"]
-    # transition to win
-    elif game.level == 2:
-        # signal win
-        game.win()
+        if game.level == 2:
+            game.win()
+        else:
+            game.level += 1
+            load_level()
 
 
 # keyboard pressed event listener

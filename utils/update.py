@@ -39,6 +39,8 @@ PGZERO_DIR = Path.home() / "pgzero"
 
 ASSET_FOLDERS = ["images", "music", "sounds", "sprites", "maps", "fonts"]
 EXAMPLE = re.compile(r"e(\d\d).*\.py$")
+# topdown1.py, platformer2_levels.py, topdown_to_platformer.py, ...
+TILEMAP_EXAMPLE = re.compile(r"(topdown|platformer).*\.py$")
 
 # pygame-dev's pgzrun command contains this, so `pygame` knows to remove it
 DEV_MARKER = "pygame-dev"
@@ -54,11 +56,16 @@ modes:
                        VERSION is a branch, tag or commit (default: main)
   assets               copy the images, music, sounds, sprites, maps and fonts folders
   images               copy the images folder
-  examples [N]         copy all examples, or only e00 through eN
+  examples [N]         copy all examples, including the top-down and platformer
+                       ones, or only e00 through eN
   examples START END   copy examples eSTART through eEND (inclusive)
-  all [N]              copy assets and all examples, or only e00 through eN
+  all [N]              copy assets and all examples, including the top-down and
+                       platformer ones, or only e00 through eN
   all START END        copy assets and examples eSTART through eEND (inclusive)
   self-update          replace this script with the latest one from the CS4040 repository
+
+With numbers, only those numbered examples are copied: the top-down and
+platformer examples come only with plain `examples` or `all`.
 
 Copying never deletes anything: files from the repository replace files with
 the same name, and your own files (new images, your games, ...) are kept.
@@ -278,24 +285,34 @@ def copy_into(source, destination):
     return new, updated
 
 
-def example_files(folder):
-    return [p for p in folder.iterdir() if p.is_file() and EXAMPLE.match(p.name)]
+def example_files(folder, pattern=EXAMPLE):
+    return [p for p in folder.iterdir() if p.is_file() and pattern.match(p.name)]
 
 
 def copy_examples(repo, first, last):
     print("Copying example files...")
     if last is not None:
         print("Copying examples e{:02d} through e{:02d}...".format(first, last))
-    new = updated = 0
+    to_copy = []
     for path in example_files(repo):
         number = int(EXAMPLE.match(path.name).group(1))
         if number >= first and (last is None or number <= last):
-            if Path(path.name).exists():
-                updated += 1
-            else:
-                new += 1
-            shutil.copy2(str(path), path.name)
+            to_copy.append(path)
+    # The top-down and platformer examples aren't numbered, so they come with
+    # all the examples, but not with a range like e00 through e05
+    tilemap_examples = example_files(repo, TILEMAP_EXAMPLE) if last is None else []
+    new = updated = 0
+    for path in to_copy + tilemap_examples:
+        if Path(path.name).exists():
+            updated += 1
+        else:
+            new += 1
+        shutil.copy2(str(path), path.name)
     print("  {} new, {} updated".format(new, updated))
+    if tilemap_examples:
+        print("  (including {} top-down and platformer examples)".format(len(tilemap_examples)))
+        if not Path("maps").is_dir():
+            print("  The top-down and platformer examples need the maps folder, so also run: update.py assets")
 
 
 def remove(path):
