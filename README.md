@@ -91,6 +91,7 @@ The [utils/](utils/) folder also has Python scripts for preparing art and sound:
 | `resolve_tilemaps.py`       | Moves Tiled maps and their tile sets into `maps/` and fixes the paths in them        |
 | `convert_audio.py`          | Converts WAV and MP3 files to OGG                                                    |
 | `lowercase_filenames.py`    | Renames files to lowercase names that Pygame Zero Plus can load                      |
+| `strip_metadata.py`         | Removes hidden metadata (text notes, timestamps) from PNG and GIF images             |
 
 To install everything these scripts need, run `python -m pip install -r requirements.txt` from this folder. `convert_audio.py` also needs [ffmpeg](https://ffmpeg.org/), and `sprite_documenter.py` needs [Aseprite](https://www.aseprite.org/). Most scripts work on the whole `sprites/` or `maps/` folder at once; for changing one sprite or tile set by hand, use Sprite Studio.
 

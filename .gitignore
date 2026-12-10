@@ -19,6 +19,7 @@
 depr_*.*
 TODO.md
 FUTURE.md
+/utils/check_submissions.py
 
 # Private folders
 /_private/
@@ -32,6 +33,7 @@ FUTURE.md
 /utils/output_assets/
 /maps/restricted/
 /sprites/restricted/
+/demos/
 
 # Byte-compiled / optimized / DLL files
 __pycache__/

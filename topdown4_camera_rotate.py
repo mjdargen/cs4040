@@ -3,6 +3,9 @@ from pgzero.builtins import *
 
 # tile map scale
 MAP_SCALE = 2
+# how far the rabbit moves each frame at scale 1 (it moves farther when the
+# map is bigger, so it crosses the world just as fast at any scale)
+RABBIT_SPEED = 2.5
 
 # load world from Tiled tile map
 level = load_tile_map("topdown_open_world.tmx", scale=MAP_SCALE)
@@ -14,7 +17,7 @@ collectables = level["collectables"]
 # Pygame Constants - window shows 30 x 20 tiles of the larger map
 WIDTH = 30 * level.tile_width
 HEIGHT = 20 * level.tile_height
-TITLE = "Top-Down Perspective (press R to turn the world)"
+TITLE = "Top-Down Perspective (press R to turn the world, + and - to zoom)"
 
 # define Sprites
 idle = Sprite("rabbit", frame_width=16, frame_height=16, row=0, frames=2, fps=3)
@@ -32,7 +35,7 @@ def start():
     # define Actor-specific variables
     rabbit.scale = MAP_SCALE
     rabbit.alive = True
-    rabbit.velocity = 5
+    rabbit.velocity = RABBIT_SPEED * MAP_SCALE
     # place player in the middle square of the world
     rabbit.pos = level.map_to_pos(level.cols // 2, level.rows // 2)
     # scroll the map so the rabbit is in the middle of the screen
@@ -146,6 +149,16 @@ def on_key_down(key):
         # the turned map has a different shape on the screen, so scroll it
         # again to keep the rabbit in the middle without showing past the edges
         level.follow(rabbit)
+
+    # zoom in with + (the = key, or + on the number pad)
+    if key in (keys.EQUALS, keys.PLUS, keys.KP_PLUS) and game.state == "playing":
+        level.set_scale(level.scale + 1, around=rabbit)
+
+    # zoom out with - (the - key, or - on the number pad)
+    if key in (keys.MINUS, keys.KP_MINUS) and game.state == "playing":
+        # a scale of 1 is Tiled's size; smaller than that would be 0
+        if level.scale > 1:
+            level.set_scale(level.scale - 1, around=rabbit)
 
 
 pgzrun.go()
