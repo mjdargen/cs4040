@@ -15,10 +15,12 @@ Add --yes to skip the question.
 import argparse
 import filecmp
 import os
+import re
 import shutil
 import sys
 import xml.etree.ElementTree as ET
 from pathlib import Path
+from xml.sax.saxutils import escape, unescape
 
 SCRIPT_DIR = Path(__file__).resolve().parent
 # The project is the folder this script is in, or the one above utils/
@@ -29,6 +31,10 @@ OTHER_PLACES = [Path.home() / "Downloads", Path.home() / "Desktop"]
 # Files in these project folders may also be used by the game, so they are
 # copied into maps instead of moved
 GAME_FOLDERS = ["images", "sprites", "sounds", "music", "fonts"]
+# The source="..." path of a <tileset> or <image> element, as written in the file
+SOURCE_ATTRIBUTE = re.compile(r'(<(?:tileset|image)\b[^>]*?\ssource=")([^"]*)(")')
+# Characters an XML attribute value has to escape, the way Tiled escapes them
+ATTRIBUTE_ESCAPES = {'"': "&quot;"}
 
 
 def main():
@@ -89,7 +95,7 @@ class Plan:
         self.destinations = {}  # file -> where it will be
         self.moves = []  # (from, to)
         self.copies = []  # (from, to)
-        self.trees = {}  # .tmx/.tsx file -> parsed XML
+        self.texts = {}  # .tmx/.tsx file -> its text, exactly as Tiled saved it
         self.references = []  # (owner file, element, attribute, target file)
         self.missing = []  # (owner file, path written in it)
 
@@ -106,7 +112,9 @@ class Plan:
         except ET.ParseError as error:
             print("Skipping {}: it isn't a valid Tiled file ({}).".format(path, error))
             return
-        self.trees[path] = tree
+        # newline="" keeps the file's own line endings when it is written back
+        with open(str(path), encoding="utf-8", newline="") as f:
+            self.texts[path] = f.read()
         for element in tree.getroot().iter():
             # tileset: a separate .tsx file. image: a tileset's image, a tile's
             # image in an image-collection tileset, or an image layer.
@@ -207,10 +215,8 @@ class Plan:
         for source, destination in self.copies:
             if not destination.exists():
                 shutil.copy2(str(source), str(destination))
-        for _, element, new_text in fixes:
-            element.set("source", new_text)
         for owner in set(owner for owner, _, _ in fixes):
-            self.trees[owner].write(str(self.destinations[owner]), encoding="UTF-8", xml_declaration=True)
+            self.write_fixed(owner, {element.get("source"): new_text for o, element, new_text in fixes if o == owner})
         print("\nDone.")
 
         reopen = sorted(
@@ -225,6 +231,22 @@ class Plan:
             for name in reopen:
                 print("  maps/{}".format(name))
         self.show_missing()
+
+    def write_fixed(self, owner, new_paths):
+        """Write `owner` to its new place with its paths changed as `new_paths`
+        says (old path -> new path). Only the paths change: the rest of the
+        file stays exactly as Tiled saved it, so Tiled reads and saves it the
+        same as any other file."""
+
+        def replace(match):
+            old = unescape(match.group(2), {"&quot;": '"'})
+            if old not in new_paths:
+                return match.group(0)
+            return match.group(1) + escape(new_paths[old], ATTRIBUTE_ESCAPES) + match.group(3)
+
+        text = SOURCE_ATTRIBUTE.sub(replace, self.texts[owner])
+        with open(str(self.destinations[owner]), "w", encoding="utf-8", newline="") as f:
+            f.write(text)
 
 
 if __name__ == "__main__":

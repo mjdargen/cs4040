@@ -3,7 +3,6 @@
 # name with _, or add a line "# PRIVATE" to it (the commit check blocks it).
 
 # Private Python files at the top level: solutions, in-class work, experiments
-/_*.py
 /l[0-9]*.py
 /ica_*.py
 /exp_*.py
@@ -19,7 +18,7 @@
 depr_*.*
 TODO.md
 FUTURE.md
-/utils/check_submissions.py
+_*.py
 
 # Private folders
 /_private/
